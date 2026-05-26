@@ -1,70 +1,82 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bộ nén ảnh AI - Flask/Python</title>
-    <!-- Sửa đường dẫn CSS để trỏ tới thư mục static -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image Compressor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
-<body onload="document.getElementById('quality-value').textContent='80%'">
+<body>
+    <main class="page-shell">
+        <section class="container">
+            <header class="hero">
+                <p class="eyebrow">Apple-style Workspace</p>
+                <h1>Nén Ảnh Hàng Loạt</h1>
+                <p class="sub">Kéo thả ảnh nhiều lần. Ảnh cũ sẽ được giữ lại, hệ thống chỉ bỏ ảnh trùng.</p>
+            </header>
 
-    <div class="container">
-        <h1>🖼️ Công cụ Nén và Tối ưu Ảnh</h1>
-        <p>Kéo & Thả (Drag & Drop) 1 hoặc nhiều ảnh vào khu vực dưới đây.</p>
+            <section class="controls" aria-label="Tùy chỉnh nén ảnh">
+                <label for="quality">Mức nén</label>
+                <input id="quality" type="range" min="10" max="100" value="80" />
+                <span id="quality-value">80%</span>
+            </section>
 
-        <!-- Điều khiển chất lượng -->
-        <div class="controls">
-            <label for="quality">Chọn Mức Chất Lượng (JPEG):</label>
-            <input type="range" id="quality" min="10" max="100" value="80" step="5">
-            <span id="quality-value">80%</span>
-            <p class="note">💡 Mức càng thấp, file càng nhỏ. Giảm quá nhiều có thể ảnh hưởng chất lượng.</p>
-        </div>
+            <section id="drop-zone" aria-label="Khu vực kéo thả">
+                <input id="file-input" type="file" accept="image/*" multiple hidden />
+                <p class="drop-title">Kéo & thả ảnh vào đây</p>
+                <p class="drop-sub">Hoặc bấm để chọn ảnh từ nhiều thư mục khác nhau</p>
+            </section>
 
-        <!-- Khu vực Kéo & Thả -->
-        <div id="drop-zone">
-            <p>🌿 Bắt đầu bằng cách kéo và thả ảnh vào đây.</p>
-            <input type="file" id="file-input" multiple accept="image/*" style="display: none;">
-        </div >
+            <section class="toolbar">
+                <p id="file-count" class="file-count">Chưa có ảnh nào</p>
+                <div class="toolbar-actions">
+                    <button id="new-session-btn" class="btn-tertiary">Phiên Mới</button>
+                    <button id="process-btn" class="btn-primary" disabled>Nén Ảnh</button>
+                </div>
+            </section>
 
-        <button id="process-btn" disabled>🚀 Bắt đầu Xử Lý Ảnh</button>
-        
-        <!-- Hiển thị kết quả -->
-        <div id="status-message"></div>
-        <div id="result-container" style="display: none;">
-            <h2 id="result-header">✅ Xử Lý Hoàn Tất!</h2>
-            <p>Bạn có thể tải về tất cả các file đã được tối ưu hóa dưới đây:</p>
-            <!-- Thay đổi hàm click để kích hoạt tải file -->
-            <button id="download-btn">💾 Tải Tải Tất Cả File Ảnh (.zip)</button>
-            <p class="tip-save">⚠️ Lưu ý: Ứng dụng sẽ tự động kích hoạt hộp thoại TẢI XUỐNG của trình duyệt.</p>
-        </div>
+            <div id="status-message"></div>
 
-    </div>
+            <section id="result-container" style="display:none;">
+                <h2 id="result-header">Xử Lý Hoàn Tất</h2>
+                <p>Bạn có thể tải về tất cả file đã nén dưới dạng ZIP.</p>
+                <button id="download-btn" class="btn-secondary">Tải File ZIP</button>
+            </section>
+
+            <section id="thumbnail-gallery" class="gallery" aria-live="polite">
+                <p class="placeholder-text">Vui lòng kéo & thả ảnh để xem trước.</p>
+            </section>
+        </section>
+    </main>
 
     <script>
-        // ... (Giữ nguyên các biến và hàm event listener cho Drag & Drop, Quality Slider) ...
         const dropZone = document.getElementById('drop-zone');
         const fileInput = document.getElementById('file-input');
         const processBtn = document.getElementById('process-btn');
+        const newSessionBtn = document.getElementById('new-session-btn');
         const qualityRange = document.getElementById('quality');
         const qualityValueSpan = document.getElementById('quality-value');
         const statusMessage = document.getElementById('status-message');
         const resultContainer = document.getElementById('result-container');
         const downloadBtn = document.getElementById('download-btn');
+        const thumbnailGallery = document.getElementById('thumbnail-gallery');
+        const fileCount = document.getElementById('file-count');
 
         let currentFiles = [];
 
-        // --- 1. Xử lý Quality Slider ---
-        qualityRange.addEventListener('input', (e) => {
-            const value = e.target.value;
-            qualityValueSpan.textContent = `${value}%`;
-        });
+        const fileKey = (file) => `${file.name}-${file.size}-${file.lastModified}`;
 
-        // --- 2. Xử lý Kéo & Thả (Drag & Drop) ---
-        // [GIỮ NGUYÊN TOÀN BỘ CÁC EVENT LISTENER DRAG & DROP TỪ TRƯỚC]
-        
-        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-            dropZone.addEventListener(eventName, preventDefaults, false);
+        function applyThemeByTime() {
+            const hour = new Date().getHours();
+            const isDark = hour >= 18 || hour < 6;
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        }
+
+        applyThemeByTime();
+        setInterval(applyThemeByTime, 60 * 1000);
+
+        qualityRange.addEventListener('input', (e) => {
+            qualityValueSpan.textContent = `${e.target.value}%`;
         });
 
         function preventDefaults(e) {
@@ -72,95 +84,198 @@
             e.stopPropagation();
         }
 
-        ['dragenter', 'dragover'].forEach(eventName => {
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach((eventName) => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+            document.body.addEventListener(eventName, preventDefaults, false);
+        });
+
+        ['dragenter', 'dragover'].forEach((eventName) => {
             dropZone.addEventListener(eventName, () => dropZone.classList.add('highlight'), false);
         });
 
-        ['dragleave', 'drop'].forEach(eventName => {
+        ['dragleave', 'drop'].forEach((eventName) => {
             dropZone.addEventListener(eventName, () => dropZone.classList.remove('highlight'), false);
         });
 
         dropZone.addEventListener('drop', (e) => {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-            handleFiles(files);
+            handleFiles(e.dataTransfer.files);
         });
 
-        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
         fileInput.addEventListener('change', (e) => {
             handleFiles(e.target.files);
+            fileInput.value = '';
         });
-        
-        function handleFiles(files) {
-            const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
 
-            if (imageFiles.length > 0) {
-                currentFiles = imageFiles;
-                updateUI(true);
-                statusMessage.innerHTML = `<p class="success">✅ Đã chọn ${imageFiles.length} ảnh. Sẵn sàng xử lý!</p>`;
+        function handleFiles(files) {
+            const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
+
+            if (imageFiles.length === 0) {
+                statusMessage.innerHTML = '<p class="error">Vui lòng chọn ít nhất một ảnh hợp lệ.</p>';
+                return;
+            }
+
+            const existingKeys = new Set(currentFiles.map(fileKey));
+            let addedCount = 0;
+            let duplicateCount = 0;
+
+            imageFiles.forEach((file) => {
+                const key = fileKey(file);
+                if (existingKeys.has(key)) {
+                    duplicateCount += 1;
+                    return;
+                }
+                currentFiles.push(file);
+                existingKeys.add(key);
+                addedCount += 1;
+            });
+
+            updateUI(currentFiles.length > 0);
+            displayThumbnails(currentFiles);
+            resultContainer.style.display = 'none';
+
+            if (addedCount > 0 && duplicateCount > 0) {
+                statusMessage.innerHTML = `<p class="success">Đã thêm ${addedCount} ảnh mới, bỏ qua ${duplicateCount} ảnh trùng.</p>`;
+            } else if (addedCount > 0) {
+                statusMessage.innerHTML = `<p class="success">Đã thêm ${addedCount} ảnh mới. Tổng cộng ${currentFiles.length} ảnh.</p>`;
             } else {
-                currentFiles = [];
-                updateUI(false);
-                statusMessage.innerHTML = `<p class="error">❌ Vui lòng chọn ít nhất một ảnh hợp lệ.</p>`;
+                statusMessage.innerHTML = '<p class="error">Tất cả ảnh vừa thêm đều bị trùng.</p>';
             }
         }
 
-        // --- 3. Xử lý Nút Bấm (Sửa Logic) ---
+        function displayThumbnails(files) {
+            if (files.length === 0) {
+                clearThumbnails();
+                return;
+            }
+
+            thumbnailGallery.innerHTML = '';
+            files.forEach((file) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'thumbnail-wrapper';
+
+                    const img = document.createElement('img');
+                    img.className = 'thumbnail';
+                    img.src = e.target.result;
+                    img.alt = file.name;
+
+                    const name = document.createElement('div');
+                    name.className = 'file-name';
+                    name.textContent = file.name;
+
+                    wrapper.appendChild(img);
+                    wrapper.appendChild(name);
+                    thumbnailGallery.appendChild(wrapper);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function clearThumbnails() {
+            thumbnailGallery.innerHTML = '<p class="placeholder-text">Vui lòng kéo & thả ảnh để xem trước.</p>';
+        }
+
+        function updateUI(hasFiles) {
+            processBtn.disabled = !hasFiles;
+            fileCount.textContent = hasFiles ? `${currentFiles.length} ảnh đã chọn` : 'Chưa có ảnh nào';
+        }
+
+        function resetSession() {
+            currentFiles = [];
+            fileInput.value = '';
+            clearThumbnails();
+            updateUI(false);
+            resultContainer.style.display = 'none';
+            downloadBtn.onclick = null;
+            statusMessage.innerHTML = '<p class="success">Đã tạo phiên mới. Bạn có thể thêm ảnh khác để nén.</p>';
+        }
+
+        function downloadFileLegacy(blob) {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'compressed_images.zip';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        }
+
+        async function saveWithPicker(blob) {
+            if (!window.showSaveFilePicker) {
+                return false;
+            }
+
+            const handle = await window.showSaveFilePicker({
+                suggestedName: 'compressed_images.zip',
+                types: [{
+                    description: 'ZIP archive',
+                    accept: { 'application/zip': ['.zip'] }
+                }]
+            });
+
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            return true;
+        }
+
         processBtn.addEventListener('click', async () => {
             if (currentFiles.length === 0) {
-                statusMessage.innerHTML = `<p class="error">Vui lòng thêm ảnh trước khi xử lý.</p>`;
+                statusMessage.innerHTML = '<p class="error">Vui lòng thêm ảnh trước khi xử lý.</p>';
                 return;
             }
 
             processBtn.disabled = true;
-            processBtn.textContent = "Đang xử lý... Vui lòng chờ!";
-            statusMessage.innerHTML = `<p>🔄 Đang gửi ${currentFiles.length} ảnh lên server để tối ưu và đóng gói...</p>`;
+            processBtn.textContent = 'Đang xử lý...';
+            statusMessage.innerHTML = `<p>Đang gửi ${currentFiles.length} ảnh lên server...</p>`;
             resultContainer.style.display = 'none';
 
             const formData = new FormData();
-            currentFiles.forEach(file => {
-                formData.append('files', file);
-            });
+            currentFiles.forEach((file) => formData.append('files', file));
             formData.append('quality', qualityRange.value);
 
             try {
-                // Bỏ qua việc chờ JSON, chỉ cần fetch và nhận Blob
                 const response = await fetch('/process', {
                     method: 'POST',
                     body: formData
                 });
 
                 if (!response.ok) {
-                    throw new Error(`HTTP error! Status: ${response.status}`);
+                    throw new Error(`HTTP ${response.status}`);
                 }
 
-                // Lấy dữ liệu binary (Blob) thay vì JSON
                 const blob = await response.blob();
-                
-                // Tải file tự động khi nhận được Blob
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.style.display = 'none';
-                a.href = url;
-                a.download = 'compressed_images.zip'; // Tên file mặc định
-                document.body.appendChild(a);
-                a.click();
-                window.URL.revokeObjectURL(url); // Dọn dẹp bộ nhớ
-
-                statusMessage.innerHTML = `<p class="success">✨ Xử lý thành công và đã kích hoạt tải file ảnh!</p>`;
+                statusMessage.innerHTML = '<p class="success">Xử lý thành công. Bấm nút để chọn nơi lưu file ZIP.</p>';
                 resultContainer.style.display = 'block';
-
+                downloadBtn.onclick = async () => {
+                    try {
+                        const saved = await saveWithPicker(blob);
+                        if (!saved) {
+                            downloadFileLegacy(blob);
+                        }
+                    } catch (saveError) {
+                        if (saveError.name === 'AbortError') {
+                            statusMessage.innerHTML = '<p class="error">Bạn đã hủy chọn vị trí lưu file.</p>';
+                            return;
+                        }
+                        downloadFileLegacy(blob);
+                    }
+                };
             } catch (error) {
-                statusMessage.innerHTML = `<p class="error">🔴 Lỗi: ${error.message}. Vui lòng kiểm tra console của trình duyệt.</p>`;
+                statusMessage.innerHTML = `<p class="error">Lỗi xử lý ảnh: ${error.message}</p>`;
             } finally {
                 processBtn.disabled = false;
-                processBtn.textContent = "🚀 Bắt đầu Xử Lý Ảnh";
+                processBtn.textContent = 'Nén Ảnh';
             }
         });
 
-        function updateUI(hasFiles) {
-            processBtn.disabled = !hasFiles;
-        }
+        newSessionBtn.addEventListener('click', resetSession);
     </script>
 </body>
 </html>
